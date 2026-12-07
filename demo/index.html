@@ -1,0 +1,39 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><title>MSA Security</title>
+<style>body{font:18px system-ui;max-width:900px;margin:40px auto;padding:0 20px}button,input{font:inherit;margin:4px;padding:8px}pre{white-space:pre-wrap;background:#eee;padding:16px;overflow-wrap:anywhere}</style>
+<h1>MSA 2026 — Security</h1><p>Войдите как Alice, Bob или Admin.</p><button id="login">Войти через Keycloak</button><button id="logout">Выйти</button><p id="who">Не авторизован</p>
+<input id="path" value="/api/v1/groups" size="38"><button id="send">GET</button><p><button data-path="/api/v1/groups">Groups</button><button data-path="/api/v1/items">Items</button><button data-path="/api/v1/groups/3/items">Group 3 items</button></p><pre id="result"></pre>
+<script>
+const issuer=location.origin+'/auth/realms/msa2026',redirect=location.origin+'/demo/',client='msa-web';
+let access=null,idToken=null;
+const el=id=>document.getElementById(id);
+const b64=bytes=>btoa(String.fromCharCode(...bytes)).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_');
+const rand=()=>b64(crypto.getRandomValues(new Uint8Array(32)));
+async function login(){
+ const verifier=rand(),state=rand(),nonce=rand();
+ sessionStorage.setItem('oidc',JSON.stringify({verifier,state,nonce}));
+ const challenge=b64(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier))));
+ location.href=issuer+'/protocol/openid-connect/auth?'+new URLSearchParams({client_id:client,redirect_uri:redirect,response_type:'code',scope:'openid',state,nonce,code_challenge:challenge,code_challenge_method:'S256',prompt:'login'});
+}
+function claims(t){let p=t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(p),c=>c.charCodeAt(0))))}
+async function callback(){
+ const q=new URLSearchParams(location.search);if(!q.has('code'))return;
+ const saved=JSON.parse(sessionStorage.getItem('oidc')||'null');sessionStorage.removeItem('oidc');history.replaceState(null,'',redirect);
+ if(!saved||q.get('state')!==saved.state)throw Error('Invalid state');
+ const r=await fetch(issuer+'/protocol/openid-connect/token',{method:'POST',body:new URLSearchParams({grant_type:'authorization_code',client_id:client,code:q.get('code'),redirect_uri:redirect,code_verifier:saved.verifier})});
+ if(!r.ok)throw Error('Token exchange failed');
+ const t=await r.json();if(claims(t.id_token).nonce!==saved.nonce)throw Error('Invalid nonce');
+ access=t.access_token;idToken=t.id_token;const c=claims(access);el('who').textContent=c.preferred_username+' | '+(c.realm_access?.roles||[]).join(', ');
+}
+async function send(){
+ const path=el('path').value;
+ if(!/^\/api\/v1\/(groups|items)([/?]|$)/.test(path))return;
+ const r=await fetch(path,{headers:access?{Authorization:'Bearer '+access}:{}});
+ el('result').textContent=r.status+' '+r.statusText+'\n'+await r.text();
+}
+const report=e=>el('result').textContent=e.message;
+el('login').onclick=()=>login().catch(report);
+el('logout').onclick=()=>{const token=idToken;access=idToken=null;el('who').textContent='Не авторизован';if(token)location.href=issuer+'/protocol/openid-connect/logout?'+new URLSearchParams({id_token_hint:token,post_logout_redirect_uri:redirect})};
+el('send').onclick=()=>send().catch(report);
+document.querySelectorAll('[data-path]').forEach(b=>b.onclick=()=>{el('path').value=b.dataset.path;send().catch(report)});
+callback().catch(report);
+</script></html>
