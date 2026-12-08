@@ -99,14 +99,14 @@
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": false,
       "redirectUris": [
-        "https://localhost:8443/demo/"
+        "${GATEWAY_ORIGIN}/demo/"
       ],
       "webOrigins": [
-        "https://localhost:8443"
+        "${GATEWAY_ORIGIN}"
       ],
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "https://localhost:8443/demo/"
+        "post.logout.redirect.uris": "${GATEWAY_ORIGIN}/demo/"
       },
       "protocol": "openid-connect",
       "fullScopeAllowed": true,

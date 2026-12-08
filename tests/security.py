@@ -1,7 +1,7 @@
-"""Local acceptance test; requires Caddy root CA via --ca."""
+"""Acceptance test; pass --ca for local CA, omit for publicly trusted certificates."""
 import argparse, base64, json, ssl, urllib.request, urllib.parse, urllib.error, time
 p=argparse.ArgumentParser()
-p.add_argument("--ca",required=True)
+p.add_argument("--ca",help="PEM CA certificate for local TLS; omit for system trust")
 p.add_argument("--base",default="https://localhost:8443")
 p.add_argument("--expiry",action="store_true")
 a=p.parse_args()

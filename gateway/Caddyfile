@@ -39,13 +39,39 @@
     import api_routes
 }
 
-https://localhost {
+# Only the selected snippet is expanded into a TLS directive.
+(tls_internal) {
     tls internal
+}
+
+(tls_acme) {
+    tls {
+        issuer acme {
+            dir {$GATEWAY_ACME_CA:https://acme-v02.api.letsencrypt.org/directory}
+            email {$GATEWAY_ACME_EMAIL}
+            disable_http_challenge
+        }
+    }
+}
+
+(tls_acme_eab) {
+    tls {
+        issuer acme {
+            dir {$GATEWAY_ACME_CA:https://acme-v02.api.letsencrypt.org/directory}
+            email {$GATEWAY_ACME_EMAIL}
+            disable_http_challenge
+            eab {$GATEWAY_ACME_EAB_KEY_ID} {$GATEWAY_ACME_EAB_MAC_KEY}
+        }
+    }
+}
+
+https://{$GATEWAY_NAME:localhost} {
+    import tls_{$GATEWAY_TLS_MODE:internal}
     handle /auth/* {
         reverse_proxy keycloak:8080 {
             header_up X-Forwarded-Proto https
-            header_up X-Forwarded-Host localhost:8443
-            header_up X-Forwarded-Port 8443
+            # Caddy sets X-Forwarded-Host from the incoming request.
+            header_up X-Forwarded-Port {$GATEWAY_PORT:8443}
         }
     }
     handle /demo/* {
